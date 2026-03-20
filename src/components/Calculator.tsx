@@ -1,3 +1,5 @@
+import React, {memo, useCallback} from 'react';
+
 import {Pressable, Text, View} from 'react-native';
 
 import {LinearGradient} from 'expo-linear-gradient';
@@ -14,34 +16,77 @@ type ButtonProps = {
   flex?: number;
 };
 
-const Button: React.FC<ButtonProps> = ({
-  text,
-  onPress,
-  type = 'number',
-  flex = 1,
-}) => {
-  const buttonStyle = [
-    styles.button,
-    type === 'number' && styles.numberButton,
-    type === 'operator' && styles.operatorButton,
-    type === 'function' && styles.functionButton,
-    type === 'equals' && styles.equalsButton,
-    flex === 2 && styles.zeroButton,
-  ];
+const Button = memo<ButtonProps>(
+  ({text, onPress, type = 'number', flex = 1}) => {
+    const buttonStyle = [
+      styles.button,
+      type === 'number' && styles.numberButton,
+      type === 'operator' && styles.operatorButton,
+      type === 'function' && styles.functionButton,
+      type === 'equals' && styles.equalsButton,
+      flex === 2 && styles.zeroButton,
+    ];
 
-  return (
-    <Pressable
-      style={({pressed}) => [
-        ...buttonStyle,
-        {flex},
-        pressed && styles.buttonPressed,
-      ]}
-      onPress={onPress}
-    >
-      <Text style={styles.buttonText}>{text}</Text>
-    </Pressable>
-  );
+    return (
+      <Pressable
+        style={({pressed}) => [
+          ...buttonStyle,
+          {flex},
+          pressed && styles.buttonPressed,
+        ]}
+        onPress={onPress}
+      >
+        <Text style={styles.buttonText}>{text}</Text>
+      </Pressable>
+    );
+  },
+);
+
+type ButtonConfig = {
+  text: string;
+  type: 'number' | 'operator' | 'function' | 'equals';
+  handler:
+    | 'number'
+    | 'operator'
+    | 'equals'
+    | 'clear'
+    | 'toggleSign'
+    | 'percent'
+    | 'decimal';
+  flex?: number;
 };
+
+const BUTTON_LAYOUT: ButtonConfig[][] = [
+  [
+    {text: 'AC', type: 'function' as const, handler: 'clear'},
+    {text: '±', type: 'function' as const, handler: 'toggleSign'},
+    {text: '%', type: 'function' as const, handler: 'percent'},
+    {text: '÷', type: 'operator' as const, handler: 'operator'},
+  ],
+  [
+    {text: '7', type: 'number' as const, handler: 'number'},
+    {text: '8', type: 'number' as const, handler: 'number'},
+    {text: '9', type: 'number' as const, handler: 'number'},
+    {text: '×', type: 'operator' as const, handler: 'operator'},
+  ],
+  [
+    {text: '4', type: 'number' as const, handler: 'number'},
+    {text: '5', type: 'number' as const, handler: 'number'},
+    {text: '6', type: 'number' as const, handler: 'number'},
+    {text: '-', type: 'operator' as const, handler: 'operator'},
+  ],
+  [
+    {text: '1', type: 'number' as const, handler: 'number'},
+    {text: '2', type: 'number' as const, handler: 'number'},
+    {text: '3', type: 'number' as const, handler: 'number'},
+    {text: '+', type: 'operator' as const, handler: 'operator'},
+  ],
+  [
+    {text: '0', type: 'number' as const, handler: 'number', flex: 2},
+    {text: '.', type: 'number' as const, handler: 'decimal'},
+    {text: '=', type: 'equals' as const, handler: 'equals'},
+  ],
+];
 
 export const Calculator: React.FC = () => {
   const {
@@ -54,6 +99,43 @@ export const Calculator: React.FC = () => {
     handlePercent,
     handleDecimal,
   } = useCalculator();
+
+  const handlers = {
+    number: useCallback(
+      (text: string) => handleNumberPress(text),
+      [handleNumberPress],
+    ),
+    operator: useCallback(
+      (text: string) => handleOperatorPress(text as '+' | '-' | '×' | '÷'),
+      [handleOperatorPress],
+    ),
+    equals: useCallback(() => handleEquals(), [handleEquals]),
+    clear: useCallback(() => handleClear(), [handleClear]),
+    toggleSign: useCallback(() => handleToggleSign(), [handleToggleSign]),
+    percent: useCallback(() => handlePercent(), [handlePercent]),
+    decimal: useCallback(() => handleDecimal(), [handleDecimal]),
+  };
+
+  const getButtonHandler = useCallback(
+    (button: (typeof BUTTON_LAYOUT)[0][0]) => {
+      const handlerType = button.handler;
+
+      switch (handlerType) {
+        case 'number':
+        case 'operator':
+          return () => handlers[handlerType](button.text);
+        case 'equals':
+        case 'clear':
+        case 'toggleSign':
+        case 'percent':
+        case 'decimal':
+          return handlers[handlerType];
+        default:
+          return () => {};
+      }
+    },
+    [handlers],
+  );
 
   return (
     <SafeAreaView style={styles.container}>
@@ -72,55 +154,19 @@ export const Calculator: React.FC = () => {
         </View>
 
         <View style={styles.buttonsContainer}>
-          <View style={styles.buttonRow}>
-            <Button text="AC" onPress={handleClear} type="function" />
-            <Button text="±" onPress={handleToggleSign} type="function" />
-            <Button text="%" onPress={handlePercent} type="function" />
-            <Button
-              text="÷"
-              onPress={() => handleOperatorPress('÷')}
-              type="operator"
-            />
-          </View>
-
-          <View style={styles.buttonRow}>
-            <Button text="7" onPress={() => handleNumberPress('7')} />
-            <Button text="8" onPress={() => handleNumberPress('8')} />
-            <Button text="9" onPress={() => handleNumberPress('9')} />
-            <Button
-              text="×"
-              onPress={() => handleOperatorPress('×')}
-              type="operator"
-            />
-          </View>
-
-          <View style={styles.buttonRow}>
-            <Button text="4" onPress={() => handleNumberPress('4')} />
-            <Button text="5" onPress={() => handleNumberPress('5')} />
-            <Button text="6" onPress={() => handleNumberPress('6')} />
-            <Button
-              text="-"
-              onPress={() => handleOperatorPress('-')}
-              type="operator"
-            />
-          </View>
-
-          <View style={styles.buttonRow}>
-            <Button text="1" onPress={() => handleNumberPress('1')} />
-            <Button text="2" onPress={() => handleNumberPress('2')} />
-            <Button text="3" onPress={() => handleNumberPress('3')} />
-            <Button
-              text="+"
-              onPress={() => handleOperatorPress('+')}
-              type="operator"
-            />
-          </View>
-
-          <View style={styles.buttonRow}>
-            <Button text="0" onPress={() => handleNumberPress('0')} flex={2} />
-            <Button text="." onPress={handleDecimal} />
-            <Button text="=" onPress={handleEquals} type="equals" />
-          </View>
+          {BUTTON_LAYOUT.map((row, rowIndex) => (
+            <View key={`row-${rowIndex}`} style={styles.buttonRow}>
+              {row.map((button, buttonIndex) => (
+                <Button
+                  key={`${button.text}-${rowIndex}-${buttonIndex}`}
+                  text={button.text}
+                  onPress={getButtonHandler(button)}
+                  type={button.type}
+                  flex={button.flex}
+                />
+              ))}
+            </View>
+          ))}
         </View>
       </LinearGradient>
     </SafeAreaView>
